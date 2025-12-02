@@ -1,6 +1,6 @@
-""""
+"""
 Zalates Analytics – AI Data Cleaning & Integration Agent
-(Futuristic but readable theme + GPS maps + rich visualizations)
+Beautiful dashboard with fall orange + deep blue theme
 """
 
 import os
@@ -10,7 +10,7 @@ from typing import Dict, List, Tuple
 import numpy as np
 import pandas as pd
 import streamlit as st
-import plotly.express as px  # for nicer geo maps & charts
+import plotly.express as px  # nice charts & maps
 
 # Optional imports for SPSS
 try:
@@ -18,6 +18,15 @@ try:
 except ImportError:
     pyreadstat = None
 
+# ---------------- Plotly theming (fall oranges + blues) ---------------- #
+px.defaults.template = "plotly_white"
+px.defaults.color_discrete_sequence = [
+    "#f97316",  # warm orange
+    "#0ea5e9",  # sky blue
+    "#1d4ed8",  # deep blue
+    "#facc15",  # golden
+    "#22c55e",  # green
+]
 
 # =========================================
 # 1. Synthetic example dataset
@@ -69,27 +78,36 @@ def generate_synthetic_dataset(n: int = 300) -> pd.DataFrame:
 def load_file(uploaded_file) -> pd.DataFrame:
     """Load a file into a pandas DataFrame based on extension."""
     name = uploaded_file.name.lower()
-
-    if name.endswith(".csv"):
+    try:
+        if name.endswith(".csv"):
+            return pd.read_csv(uploaded_file)
+        if name.endswith(".xlsx") or name.endswith(".xls"):
+            try:
+                return pd.read_excel(uploaded_file)
+            except ImportError as e:
+                st.error(
+                    "Excel support requires `openpyxl`. "
+                    "Install it with `pip install openpyxl`."
+                )
+                raise e
+        if name.endswith(".dta"):
+            return pd.read_stata(uploaded_file)
+        if name.endswith(".sav"):
+            if pyreadstat is None:
+                raise ImportError("pyreadstat is required to read .sav files. Please install it.")
+            df, _ = pyreadstat.read_sav(uploaded_file)
+            return df
+        if name.endswith(".json"):
+            return pd.read_json(uploaded_file)
+        if name.endswith(".pkl") or name.endswith(".pickle"):
+            return pickle.load(uploaded_file)
+        if name.endswith(".tsv") or name.endswith(".txt"):
+            return pd.read_csv(uploaded_file, sep="\t")
+        # Fallback: try CSV
         return pd.read_csv(uploaded_file)
-    if name.endswith(".xlsx") or name.endswith(".xls"):
-        return pd.read_excel(uploaded_file)
-    if name.endswith(".dta"):
-        return pd.read_stata(uploaded_file)
-    if name.endswith(".sav"):
-        if pyreadstat is None:
-            raise ImportError("pyreadstat is required to read .sav files. Please install it.")
-        df, _ = pyreadstat.read_sav(uploaded_file)
-        return df
-    if name.endswith(".json"):
-        return pd.read_json(uploaded_file)
-    if name.endswith(".pkl") or name.endswith(".pickle"):
-        return pickle.load(uploaded_file)
-    if name.endswith(".tsv") or name.endswith(".txt"):
-        return pd.read_csv(uploaded_file, sep="\t")
-
-    # Fallback: try CSV
-    return pd.read_csv(uploaded_file)
+    except Exception as e:
+        st.error(f"❌ Could not read file `{uploaded_file.name}`: {e}")
+        raise e
 
 
 # =========================================
@@ -508,11 +526,7 @@ def auto_impute_categorical_missing(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def final_post_clean(df: pd.DataFrame) -> pd.DataFrame:
-    """
-    Final pass:
-    - Replace common placeholder strings with NaN.
-    - Drop rows that are completely empty.
-    """
+    """Final pass: replace common placeholder strings with NaN & drop empty rows."""
     df = df.copy()
     for col in df.columns:
         if df[col].dtype == "object":
@@ -715,130 +729,161 @@ st.set_page_config(
     layout="wide",
 )
 
-# ---- NEW GLOBAL + SIDEBAR THEME (high contrast, readable) ----
+# ---- Custom CSS: fall oranges + deep blues + soft shapes ----
 st.markdown(
     """
     <style>
-    /* Global font */
     html, body, [class*="css"] {
         font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, "Roboto", sans-serif;
         font-size: 15px;
     }
 
-    /* Main app background and container */
+    /* Background: soft gradient with abstract circles */
     .stApp {
-        background: radial-gradient(circle at 0% 0%, #020617 0%, #020617 40%, #020617 100%);
+        background: radial-gradient(circle at 0% 0%, #0f172a 0%, #020617 40%, #0b1120 100%);
     }
+    .stApp::before {
+        content: "";
+        position: fixed;
+        top: -120px;
+        right: -120px;
+        width: 260px;
+        height: 260px;
+        background: radial-gradient(circle, rgba(248,113,22,0.45), transparent 70%);
+        filter: blur(6px);
+        z-index: -1;
+    }
+    .stApp::after {
+        content: "";
+        position: fixed;
+        bottom: -160px;
+        left: -120px;
+        width: 280px;
+        height: 280px;
+        background: radial-gradient(circle, rgba(14,165,233,0.38), transparent 70%);
+        filter: blur(10px);
+        z-index: -1;
+    }
+
+    /* Main content card */
     .block-container {
         padding-top: 1rem;
         padding-bottom: 2rem;
-        background-color: #f9fafb;
+        background: linear-gradient(135deg, #f9fafb 0%, #fefce8 35%, #f9fafb 100%);
         color: #111827;
-        border-radius: 18px;
-        box-shadow: 0 18px 40px rgba(15, 23, 42, 0.55);
-        margin-top: 1rem;
+        border-radius: 22px;
+        box-shadow: 0 20px 55px rgba(15, 23, 42, 0.72);
+        margin-top: 1.2rem;
         margin-bottom: 2rem;
     }
 
-    /* ------------------------------
-       FULL DARK SIDEBAR (no white)
-    ------------------------------*/
+    /* Sidebar: deep navy with orange accents */
     [data-testid="stSidebar"] {
-        background-color: #0b1220 !important;
+        background: linear-gradient(180deg, #020617 0%, #0b1220 60%, #111827 100%) !important;
         padding: 1.2rem 1rem !important;
+        border-right: 1px solid rgba(148,163,184,0.4);
     }
-
-    /* Remove all white/gray from inner elements */
     [data-testid="stSidebar"] * {
         background-color: transparent !important;
-        color: #e8ecf1 !important;
+        color: #e5e7eb !important;
     }
-
-    /* Sidebar text */
     [data-testid="stSidebar"] h2,
-    [data-testid="stSidebar"] h3,
-    [data-testid="stSidebar"] label,
-    [data-testid="stSidebar"] p {
-        color: #ffffff !important;
-        background-color: transparent !important;
+    [data-testid="stSidebar"] h3 {
+        color: #facc15 !important;
+        font-weight: 600;
+    }
+    [data-testid="stSidebar"] label {
+        color: #e5e7eb !important;
+        font-size: 0.86rem;
     }
 
-    /* Inputs (dropdowns, text inputs, radios, checkboxes) */
-    [data-testid="stSidebar"] .st-bb,
-    [data-testid="stSidebar"] .st-af,
-    [data-testid="stSidebar"] .st-bg,
-    [data-testid="stSidebar"] .st-c8,
-    [data-testid="stSidebar"] .st-ci,
+    /* Inputs in sidebar */
     [data-testid="stSidebar"] input,
     [data-testid="stSidebar"] select,
     [data-testid="stSidebar"] textarea {
-        background-color: #1c2537 !important;
-        border: 1px solid #2d3a50 !important;
-        color: #e8ecf1 !important;
-        border-radius: 8px !important;
+        background-color: rgba(15,23,42,0.9) !important;
+        border-radius: 10px !important;
+        border: 1px solid #475569 !important;
+        color: #e5e7eb !important;
     }
 
     /* File upload area */
     [data-testid="stFileUploadDropzone"] {
-        background-color: #1c2537 !important;
-        border: 2px dashed #334155 !important;
+        background: rgba(15,23,42,0.8) !important;
+        border: 2px dashed rgba(249,115,22,0.8) !important;
     }
     [data-testid="stFileUploadDropzone"] * {
-        background-color: transparent !important;
-        color: #dfe6ee !important;
-    }
-
-    /* Radio buttons */
-    .stRadio > div > label > div:first-child {
-        background-color: #1c2537 !important;
-        border: 2px solid #94a3b8 !important;
-    }
-    .stRadio > div > label > div:first-child div {
-        background-color: #38bdf8 !important;
-    }
-
-    /* Checkbox styling */
-    .stCheckbox > div > label > div:first-child {
-        background-color: #1c2537 !important;
-        border: 2px solid #94a3b8 !important;
-    }
-    .stCheckbox > div > label > div:first-child svg {
-        stroke: #38bdf8 !important;
-    }
-
-    /* Spacing in sidebar */
-    [data-testid="stSidebar"] section {
-        margin-bottom: 1.5rem !important;
-    }
-    [data-testid="stSidebar"] .stFileUploader {
-        margin-top: 0.5rem !important;
-    }
-    [data-testid="stSidebar"] p {
-        color: #cdd5e0 !important;
-        font-size: 13px;
+        color: #e5e7eb !important;
     }
 
     /* Header card */
     .zalates-header {
-        padding: 1.0rem 1.2rem;
-        border-radius: 1rem;
-        background: linear-gradient(135deg, #1d4ed8 0%, #7c3aed 45%, #06b6d4 100%);
+        padding: 1.0rem 1.4rem;
+        border-radius: 1.4rem;
+        background: linear-gradient(120deg, #f97316 0%, #fb923c 25%, #0ea5e9 80%);
         color: #ffffff;
-        margin-bottom: 0.5rem;
+        margin-bottom: 0.8rem;
+        display: flex;
+        align-items: center;
+        gap: 0.8rem;
     }
     .zalates-header h2 {
-        margin-bottom: 0.2rem;
+        margin-bottom: 0.15rem;
+        font-size: 1.45rem;
     }
     .zalates-header p {
         margin-top: 0.1rem;
         margin-bottom: 0;
+        font-size: 0.92rem;
+        opacity: 0.96;
+    }
+
+    /* Metric cards */
+    .metric-card {
+        background: linear-gradient(135deg, #ffffff 0%, #fffbeb 40%, #f9fafb 100%);
+        padding: 0.9rem 1rem;
+        border-radius: 1.1rem;
+        box-shadow: 0 6px 18px rgba(15,23,42,0.12);
+        border: 1px solid rgba(248,250,252,0.9);
+    }
+    .metric-label {
+        font-size: 0.78rem;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: #6b7280;
+        margin-bottom: 0.25rem;
+    }
+    .metric-value {
+        font-size: 1.25rem;
+        font-weight: 600;
+        color: #111827;
+    }
+    .metric-sub {
+        font-size: 0.78rem;
+        color: #9ca3af;
+    }
+
+    /* Section titles with accent bar */
+    h3 {
+        position: relative;
+        padding-left: 0.55rem;
+    }
+    h3::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        top: 0.45rem;
+        width: 4px;
+        height: 1.1rem;
+        border-radius: 999px;
+        background: linear-gradient(180deg, #fb923c, #0ea5e9);
     }
     </style>
     """,
     unsafe_allow_html=True,
 )
 
-# Header with logo + title (better aligned)
+# Header with logo + title
 logo_path = "logo-png-circle2.png"  # ensure this file is in the repo root
 col_logo, col_title = st.columns([1, 5])
 with col_logo:
@@ -847,14 +892,16 @@ with col_logo:
 with col_title:
     st.markdown(
         '<div class="zalates-header">'
-        '<h2>🧹 Zalates Analytics – AI Data-Cleaning, Integration & Risk Dashboards</h2>'
-        '<p>Clean, harmonize, and analyze data for feasibility, food security, and business risk decisions.</p>'
+        '<div>'
+        '<h2>🧹 Zalates Analytics – AI Data-Cleaning, Integration & Insight Dashboard</h2>'
+        '<p>Unify messy datasets, repair errors, and explore fall-coloured dashboards for food security, livelihoods, and risk decisions.</p>'
+        '</div>'
         '</div>',
         unsafe_allow_html=True,
     )
 
 # --- Sidebar options ---
-st.sidebar.subheader("Data Inputs")
+st.sidebar.subheader("Data inputs")
 
 use_synthetic = st.sidebar.checkbox("Use synthetic example dataset (test mode)", value=False)
 
@@ -866,7 +913,7 @@ uploaded_files = st.sidebar.file_uploader(
 
 st.sidebar.caption(
     "Tip: For GPS maps, include `latitude` / `longitude` (or `lat` / `lon`) and a "
-    "food security indicator (e.g., `hfias`, `fcs`, `dds`, `food_security_cat`)."
+    "food security or income indicator."
 )
 
 # Collect raw dfs
@@ -880,15 +927,15 @@ if uploaded_files:
         try:
             df = load_file(uf)
             dfs_raw[uf.name] = df
-        except Exception as e:
-            st.error(f"❌ Could not read file `{uf.name}`: {e}")
+        except Exception:
+            pass
 
 if not dfs_raw:
     st.info("Use the sidebar to upload files and/or enable synthetic data to begin.")
     st.stop()
 
 # 1️⃣ Preview raw datasets
-st.subheader("1️⃣ Preview of Uploaded Datasets")
+st.subheader("1️⃣ Preview of uploaded datasets")
 for fname, df in dfs_raw.items():
     with st.expander(f"File: {fname} (shape={df.shape})", expanded=False):
         st.write("Columns:", list(df.columns))
@@ -903,12 +950,12 @@ for fname, df in dfs_raw.items():
     col_maps[fname] = cmap
 
 # 2️⃣ Schema summary
-st.subheader("2️⃣ Schema Summary (normalized names)")
+st.subheader("2️⃣ Schema summary (normalized names)")
 schema_df = get_schema_summary(dfs_norm)
 st.dataframe(schema_df)
 
 # 3️⃣ Column similarity & harmonization
-st.subheader("3️⃣ Column Similarity & Harmonization")
+st.subheader("3️⃣ Column similarity & harmonization")
 
 harmonization_mappings: Dict[str, Dict[str, str]] = {fname: {} for fname in dfs_norm.keys()}
 
@@ -958,12 +1005,12 @@ else:
 harmonized_dfs: Dict[str, pd.DataFrame] = st.session_state["harmonized_dfs"]
 
 # 4️⃣ Integration (append/merge) + automatic cleaning (default)
-st.subheader("4️⃣ Integrate & Auto-Clean (default)")
+st.subheader("4️⃣ Integrate & auto-clean")
 
 integration_mode = st.radio(
     "Integration mode",
     ["Append (stack rows)", "Merge (join on ID)"],
-    index=0,  # default to Append
+    index=0,
 )
 
 integrate_and_clean = st.button("Run integration + automatic cleaning")
@@ -1006,11 +1053,11 @@ if integrate_and_clean:
     df_clean = auto_impute_categorical_missing(df_clean)
     df_clean = auto_fix_age_education_inconsistencies(df_clean)
     df_clean = auto_fix_employment_income_inconsistencies(df_clean)
-    df_clean = final_post_clean(df_clean)  # remove placeholder NA/nan & empty rows
+    df_clean = final_post_clean(df_clean)
 
     st.session_state["cleaned_df_auto"] = df_clean
 
-# If integration not yet run, stop here
+# Guard
 if "integrated_df" not in st.session_state or "cleaned_df_auto" not in st.session_state:
     st.info("Click **Run integration + automatic cleaning** to continue.")
     st.stop()
@@ -1019,7 +1066,7 @@ integrated_df = st.session_state["integrated_df"]
 cleaned_df_auto = st.session_state["cleaned_df_auto"]
 
 # 5️⃣ Data-quality assessment BEFORE vs AFTER
-st.subheader("5️⃣ Data-Quality Assessment – BEFORE vs AFTER Automatic Cleaning")
+st.subheader("5️⃣ Data-quality assessment – before vs after cleaning")
 
 miss_before = detect_missingness(integrated_df)
 miss_after = detect_missingness(cleaned_df_auto)
@@ -1030,40 +1077,40 @@ logical_msgs_after = detect_logical_inconsistencies(cleaned_df_auto)
 
 col1, col2 = st.columns(2)
 with col1:
-    st.markdown("**Missing values – BEFORE cleaning**")
+    st.markdown("**Missing values – before cleaning**")
     st.dataframe(miss_before)
 with col2:
-    st.markdown("**Missing values – AFTER cleaning**")
+    st.markdown("**Missing values – after cleaning**")
     st.dataframe(miss_after)
 
-st.markdown("**Numeric extremes & impossible values – BEFORE cleaning**")
+st.markdown("**Numeric extremes & impossible values – before cleaning**")
 st.dataframe(ext_before)
 
-st.markdown("**Numeric extremes & impossible values – AFTER cleaning**")
+st.markdown("**Numeric extremes & impossible values – after cleaning**")
 st.dataframe(ext_after)
 
-with st.expander("Logical inconsistencies – BEFORE cleaning", expanded=False):
+with st.expander("Logical inconsistencies – before cleaning", expanded=False):
     if logical_msgs_before:
         for m in logical_msgs_before:
             st.warning(m)
     else:
         st.write("No simple logical inconsistencies detected by current rules.")
 
-with st.expander("Logical inconsistencies – AFTER cleaning", expanded=False):
+with st.expander("Logical inconsistencies – after cleaning", expanded=False):
     if logical_msgs_after:
         for m in logical_msgs_after:
             st.warning(m)
     else:
         st.write("No simple logical inconsistencies detected after cleaning rules.")
 
-# 6️⃣ Ask user if they accept automatic cleaning
-st.subheader("6️⃣ Do you accept the automatic cleaning result?")
+# 6️⃣ Choose dataset to continue with
+st.subheader("6️⃣ Select dataset for dashboards")
 
 choice = st.radio(
     "Choose which dataset you want to continue with:",
     [
-        "✅ Yes – use the automatically cleaned dataset",
-        "❌ No – keep the integrated but uncleaned dataset (manual cleaning)",
+        "✅ Use automatically cleaned dataset",
+        "❌ Use integrated but uncleaned dataset (manual cleaning)",
     ],
     index=0,
 )
@@ -1073,14 +1120,14 @@ if choice.startswith("✅"):
     st.success("Using AUTOMATICALLY CLEANED dataset for dashboards and download.")
 else:
     final_df = integrated_df
-    st.warning("Using INTEGRATED BUT UNCLEANED dataset. You can clean it manually or offline.")
+    st.warning("Using INTEGRATED BUT UNCLEANED dataset.")
 
-st.subheader("7️⃣ Final Dataset Preview")
+st.subheader("7️⃣ Final dataset preview")
 st.dataframe(final_df.head(100))
 st.write("Shape:", final_df.shape)
 
 # Download final dataset
-st.subheader("8️⃣ Download Final Dataset")
+st.subheader("8️⃣ Download final dataset")
 csv_bytes = final_df.to_csv(index=False).encode("utf-8")
 st.download_button(
     label="⬇️ Download final dataset as CSV",
@@ -1090,7 +1137,7 @@ st.download_button(
 )
 
 # 9️⃣ Optional ML-based anomaly detection
-st.subheader("9️⃣ Optional: ML-based Anomaly Detection (Isolation Forest)")
+st.subheader("9️⃣ Optional: ML-based anomaly detection")
 
 run_ml = st.checkbox("Run Isolation Forest anomaly detection on numeric variables")
 
@@ -1104,7 +1151,7 @@ if run_ml:
         st.write("No anomalies flagged (or model not run).")
 
 # =========================================
-# 🔟 EDA & DASHBOARD PAGES (via sidebar)
+# 🔟 EDA & DASHBOARD PAGES
 # =========================================
 
 numeric_cols_all = list(final_df.select_dtypes(include=[np.number]).columns)
@@ -1114,6 +1161,7 @@ st.sidebar.subheader("Analytics workspace")
 page = st.sidebar.radio(
     "Select analysis page",
     [
+        "Overview dashboard",
         "Summary & EDA",
         "Visualizations",
         "Slicer / Cross-tabs",
@@ -1126,8 +1174,129 @@ st.markdown("---")
 if not numeric_cols_all and not cat_cols_all:
     st.write("No numeric or categorical variables available for analysis.")
 else:
+    # ===== Page 0: Overview dashboard =====
+    if page == "Overview dashboard":
+        st.subheader("✨ Data quality & insight overview")
+
+        # KPI metrics
+        total_rows = final_df.shape[0]
+        total_cols = final_df.shape[1]
+        overall_missing_pct = final_df.isna().sum().sum() / (total_rows * total_cols) * 100 if total_rows and total_cols else 0
+        num_numeric = len(numeric_cols_all)
+        num_cat = len(cat_cols_all)
+
+        # Duplicate check for first ID-like column (if any)
+        id_cols = [c for c in final_df.columns if "id" in c.lower()]
+        dup_count = detect_duplicates(final_df, id_cols).get(id_cols[0], 0) if id_cols else 0
+
+        c1, c2, c3, c4 = st.columns(4)
+        with c1:
+            st.markdown('<div class="metric-card">', unsafe_allow_html=True)
+            st.markdown('<div class="metric-label">Records</div>', unsafe_allow_html=True)
+            st.markdown(f'<div class="metric-value">{total_rows:,}</div>', unsafe_allow_html=True)
+            st.markdown('<div class="metric-sub">Total integrated observations</div>', unsafe_allow_html=True)
+            st.markdown('</div>', unsafe_allow_html=True)
+
+        with c2:
+            st.markdown('<div class="metric-card">', unsafe_allow_html=True)
+            st.markdown('<div class="metric-label">Variables</div>', unsafe_allow_html=True)
+            st.markdown(f'<div class="metric-value">{total_cols}</div>', unsafe_allow_html=True)
+            st.markdown(f'<div class="metric-sub">{num_numeric} numeric · {num_cat} categorical</div>', unsafe_allow_html=True)
+            st.markdown('</div>', unsafe_allow_html=True)
+
+        with c3:
+            st.markdown('<div class="metric-card">', unsafe_allow_html=True)
+            st.markdown('<div class="metric-label">Missingness</div>', unsafe_allow_html=True)
+            st.markdown(f'<div class="metric-value">{overall_missing_pct:.1f}%</div>', unsafe_allow_html=True)
+            st.markdown('<div class="metric-sub">After automatic cleaning</div>', unsafe_allow_html=True)
+            st.markdown('</div>', unsafe_allow_html=True)
+
+        with c4:
+            st.markdown('<div class="metric-card">', unsafe_allow_html=True)
+            st.markdown('<div class="metric-label">Duplicates</div>', unsafe_allow_html=True)
+            st.markdown(f'<div class="metric-value">{dup_count}</div>', unsafe_allow_html=True)
+            sub = id_cols[0] if id_cols else "No ID column detected"
+            st.markdown(f'<div class="metric-sub">{sub}</div>', unsafe_allow_html=True)
+            st.markdown('</div>', unsafe_allow_html=True)
+
+        st.markdown("")
+
+        # Middle row: Missingness + data-type donut
+        col_a, col_b = st.columns([2, 1])
+        with col_a:
+            st.markdown("### Missingness by variable (top 15)")
+            miss_top = detect_missingness(final_df).reset_index().rename(columns={"index": "variable"})
+            miss_top = miss_top.head(15)
+            if not miss_top.empty:
+                fig_miss = px.bar(
+                    miss_top,
+                    x="variable",
+                    y="missing_pct",
+                    title="Top 15 variables by missing percentage",
+                    labels={"missing_pct": "% missing"},
+                )
+                fig_miss.update_layout(xaxis_tickangle=-45, height=360)
+                st.plotly_chart(fig_miss, use_container_width=True)
+            else:
+                st.info("No missing data detected.")
+
+        with col_b:
+            st.markdown("### Variable types")
+            type_counts = {
+                "Numeric": num_numeric,
+                "Categorical": num_cat,
+                "Other": total_cols - num_numeric - num_cat,
+            }
+            type_df = pd.DataFrame(
+                {"type": list(type_counts.keys()), "count": list(type_counts.values())}
+            )
+            fig_type = px.pie(
+                type_df,
+                names="type",
+                values="count",
+                hole=0.6,
+                title="Data type composition",
+            )
+            fig_type.update_layout(height=360, showlegend=True)
+            st.plotly_chart(fig_type, use_container_width=True)
+
+        # Bottom row: choose a key numeric + time-like or index distribution
+        st.markdown("### Key indicator snapshot")
+        if numeric_cols_all:
+            key_num = st.selectbox(
+                "Select an indicator to highlight (e.g., income, food score, etc.)",
+                numeric_cols_all,
+                key="overview_num",
+            )
+            series = final_df[key_num].dropna()
+            if not series.empty:
+                c_left, c_right = st.columns(2)
+                with c_left:
+                    fig_hist = px.histogram(
+                        series,
+                        nbins=40,
+                        title=f"Distribution of {key_num}",
+                        labels={"value": key_num},
+                    )
+                    fig_hist.update_layout(height=360)
+                    st.plotly_chart(fig_hist, use_container_width=True)
+
+                with c_right:
+                    sorted_series = series.sort_values().reset_index(drop=True)
+                    fig_line = px.line(
+                        sorted_series,
+                        labels={"index": "sorted index", "value": key_num},
+                        title=f"Sorted values of {key_num}",
+                    )
+                    fig_line.update_layout(height=360)
+                    st.plotly_chart(fig_line, use_container_width=True)
+            else:
+                st.info("Selected indicator has only missing values.")
+        else:
+            st.info("No numeric indicators available for snapshot charts.")
+
     # ===== Page 1: Summary & EDA =====
-    if page == "Summary & EDA":
+    elif page == "Summary & EDA":
         st.subheader("📋 Summary & EDA (descriptive statistics)")
 
         if numeric_cols_all:
@@ -1147,7 +1316,7 @@ else:
         if len(numeric_cols_all) > 1:
             st.markdown("**Correlation matrix (numeric only)**")
             corr = final_df[numeric_cols_all].corr()
-            st.dataframe(corr.style.background_gradient(cmap="coolwarm"))
+            st.dataframe(corr.style.background_gradient(cmap="RdBu_r"))
         else:
             st.info("Not enough numeric variables for correlation matrix.")
 
@@ -1247,7 +1416,7 @@ else:
             st.info("No categorical variables available for plotting.")
 
         # --- Map (if lat/lon exist) ---
-        st.markdown("### GPS / Country Map (if latitude & longitude available)")
+        st.markdown("### GPS / country map (if latitude & longitude available)")
 
         lat_cols = [c for c in final_df.columns if "lat" in c.lower()]
         lon_cols = [c for c in final_df.columns if "lon" in c.lower() or "lng" in c.lower()]
@@ -1258,9 +1427,8 @@ else:
 
         if lat_cols and lon_cols:
             st.info(
-                "A GPS map is available because latitude/longitude columns were detected. "
-                "To colour the map (e.g., food security from red=poor to green=good), "
-                "select an indicator below."
+                "GPS map is available because latitude/longitude columns were detected. "
+                "Colour the map using any indicator below."
             )
 
             lat_col = lat_cols[0]
@@ -1272,12 +1440,11 @@ else:
                 index=1 if country_candidates else 0,
             )
 
-            # Try to guess a food-security style variable
             fs_suggestions = [
                 c for c in final_df.columns
                 if any(
                     k in c.lower()
-                    for k in ["food", "hfias", "fcs", "hfi", "diet", "dds", "foodsec"]
+                    for k in ["food", "hfias", "fcs", "hfi", "diet", "dds", "foodsec", "income"]
                 )
             ]
             color_options = ["(none)"] + list(final_df.columns)
@@ -1286,13 +1453,13 @@ else:
                 default_index = color_options.index(fs_suggestions[0])
 
             color_col = st.selectbox(
-                "Indicator for colour shading (e.g., food security index/category)",
+                "Indicator for colour shading (e.g., food security score, income)",
                 color_options,
                 index=default_index,
             )
 
             create_map = st.checkbox(
-                "Create GPS-based country map with colour categories (red=poor, green=good)",
+                "Create GPS-based map with colour categories (green = better)",
                 value=True,
             )
 
@@ -1312,7 +1479,6 @@ else:
                     st.info("Latitude/longitude columns detected but all rows are missing.")
                 else:
                     if color_col != "(none)":
-                        # Continuous vs categorical colour
                         if pd.api.types.is_numeric_dtype(final_df[color_col]):
                             fig = px.scatter_geo(
                                 map_df,
@@ -1334,7 +1500,6 @@ else:
                             )
                         st.plotly_chart(fig, use_container_width=True)
                     else:
-                        # Simple map with no colour
                         st.map(
                             map_df[["lat", "lon"]],
                             zoom=None,
@@ -1346,7 +1511,7 @@ else:
 
     # ===== Page 3: Slicer / Cross-tabs =====
     elif page == "Slicer / Cross-tabs":
-        st.subheader("🧩 Slicer / Cross-tab Dashboards")
+        st.subheader("🧩 Slicer / cross-tab dashboards")
 
         if not numeric_cols_all or not cat_cols_all:
             st.info("Need at least one numeric and one categorical variable for slicer analysis.")
@@ -1368,7 +1533,7 @@ else:
             )
 
             st.markdown(
-                "This will show **mean and count** of the outcome by slicer(s) "
+                "This shows **mean and count** of the outcome by slicer(s) "
                 "(e.g., *income by gender*, *food security by region*)."
             )
 
@@ -1385,10 +1550,9 @@ else:
             st.markdown("**Grouped summary table**")
             st.dataframe(grouped)
 
-            st.markdown("**Visualization of mean by slicer(s) (vertical bars)**")
+            st.markdown("**Visualization of mean by slicer(s)**")
 
             if slicer_2 == "(none)":
-                # One slicer → simple vertical bar chart
                 fig_mean = px.bar(
                     grouped,
                     x=slicer_1,
@@ -1401,7 +1565,6 @@ else:
                 )
                 st.plotly_chart(fig_mean, use_container_width=True)
             else:
-                # Two slicers → grouped vertical bar chart
                 fig_mean = px.bar(
                     grouped,
                     x=slicer_1,
@@ -1426,8 +1589,6 @@ else:
 st.markdown("---")
 st.caption(
     "Automatic cleaning is applied by default, but you remain in control. "
-    "Missing/NA placeholders are cleaned, and NaN values are ignored in graphs and summaries. "
-    "Use the EDA, Visualizations, Slicer, and GPS maps to explore feasibility, "
-    "food security gradients (red → green), and risk patterns across regions and countries."
+    "Fall-coloured dashboards help you quickly scan data quality, behaviour, and risk "
+    "patterns across regions, income bands, and food security indicators."
 )
-
